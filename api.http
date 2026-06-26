@@ -1,0 +1,138 @@
+@baseUrl = http://localhost:8080
+@orderId = 751a91cf-7dbd-4834-bb90-02739878c6da
+@courierId = 87a9e52e-ae56-4807-a7af-fccae127e546
+@minRating = 4.5
+
+### Health
+GET {{baseUrl}}/health
+
+### Readiness
+GET {{baseUrl}}/health/readiness
+
+### Liveness
+GET {{baseUrl}}/health/liveness
+
+### Create courier
+POST {{baseUrl}}/api/couriers
+Content-Type: application/json
+
+{
+  "name": "Kirill Petrov2",
+  "phone": "+79991234562"
+}
+
+### Get couriers
+GET {{baseUrl}}/api/couriers
+
+### Get couriers by status
+GET {{baseUrl}}/api/couriers?status=available&limit=20&offset=0
+
+### Get available couriers
+GET {{baseUrl}}/api/couriers/available
+
+### Get available couriers by min rating
+GET {{baseUrl}}/api/couriers/available?min_rating={{minRating}}
+
+### Get courier by id
+GET {{baseUrl}}/api/couriers/{{courierId}}
+
+### Get courier reviews
+GET {{baseUrl}}/api/couriers/{{courierId}}/reviews
+
+### Update courier status to available
+PUT {{baseUrl}}/api/couriers/{{courierId}}/status
+Content-Type: application/json
+
+{
+  "status": "available",
+  "current_lat": 55.7558,
+  "current_lon": 37.6176
+}
+
+### Update courier status to busy
+PUT {{baseUrl}}/api/couriers/{{courierId}}/status
+Content-Type: application/json
+
+{
+  "status": "busy",
+  "current_lat": 55.7558,
+  "current_lon": 37.6176
+}
+
+### Create order
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "customer_name": "Anna Smirnova",
+  "customer_phone": "+79999876543",
+  "delivery_address": "Moscow, Lenina st., 10",
+  "items": [
+    {
+      "name": "Pizza Margherita",
+      "quantity": 1,
+      "price": 500.00
+    },
+    {
+      "name": "Cola 0.5L",
+      "quantity": 2,
+      "price": 100.00
+    }
+  ]
+}
+
+### Get orders
+GET {{baseUrl}}/api/orders
+
+### Get orders by status
+GET {{baseUrl}}/api/orders?status=created&limit=20&offset=0
+
+### Get orders by courier
+GET {{baseUrl}}/api/orders?courier_id={{courierId}}&limit=20&offset=0
+
+### Get order by id
+GET {{baseUrl}}/api/orders/{{orderId}}
+
+### Assign order to courier
+POST {{baseUrl}}/api/couriers/{{courierId}}/assign
+Content-Type: application/json
+
+{
+  "order_id": "{{orderId}}"
+}
+
+### Update order status to accepted
+PUT {{baseUrl}}/api/orders/{{orderId}}/status
+Content-Type: application/json
+
+{
+  "status": "accepted",
+  "courier_id": "{{courierId}}"
+}
+
+### Update order status to in delivery
+PUT {{baseUrl}}/api/orders/{{orderId}}/status
+Content-Type: application/json
+
+{
+  "status": "in_delivery",
+  "courier_id": "{{courierId}}"
+}
+
+### Update order status to delivered
+PUT {{baseUrl}}/api/orders/{{orderId}}/status
+Content-Type: application/json
+
+{
+  "status": "delivered",
+  "courier_id": "{{courierId}}"
+}
+
+### Create order review
+POST {{baseUrl}}/api/orders/{{orderId}}/review
+Content-Type: application/json
+
+{
+  "rating": 5,
+  "text": "Fast delivery and polite courier"
+}

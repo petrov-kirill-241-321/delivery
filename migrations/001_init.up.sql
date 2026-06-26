@@ -9,6 +9,8 @@ CREATE TABLE couriers (
     status VARCHAR(20) NOT NULL DEFAULT 'offline' CHECK (status IN ('offline', 'available', 'busy')),
     current_lat DECIMAL(10, 8),
     current_lon DECIMAL(11, 8),
+    rating DECIMAL(3, 2) NOT NULL DEFAULT 0,
+    total_reviews INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     last_seen_at TIMESTAMP WITH TIME ZONE
@@ -48,6 +50,17 @@ CREATE TABLE order_status_history (
     changed_by VARCHAR(255) -- может быть system, courier_id, admin_id и т.д.
 );
 
+CREATE TABLE reviews (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    order_id UUID NOT NULL REFERENCES orders(id),
+    courier_id UUID NOT NULL REFERENCES couriers(id),
+    rating FLOAT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    text TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    UNIQUE (order_id)
+);
+
 -- Индексы для оптимизации запросов
 CREATE INDEX idx_orders_status ON orders(status);
 CREATE INDEX idx_orders_courier_id ON orders(courier_id);
@@ -55,6 +68,7 @@ CREATE INDEX idx_orders_created_at ON orders(created_at);
 CREATE INDEX idx_order_items_order_id ON order_items(order_id);
 CREATE INDEX idx_couriers_status ON couriers(status);
 CREATE INDEX idx_order_status_history_order_id ON order_status_history(order_id);
+CREATE INDEX idx_reviews_courier_id ON reviews(courier_id);
 
 -- Функция для автоматического обновления updated_at
 CREATE OR REPLACE FUNCTION update_updated_at_column()

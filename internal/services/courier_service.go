@@ -18,6 +18,21 @@ type CourierService struct {
 	log *logger.Logger
 }
 
+type CourierSort string
+
+const (
+	CourierSortCreatedDesc CourierSort = "created_desc"
+	CourierSortRatingDesc  CourierSort = "rating_desc"
+)
+
+type CourierFilter struct {
+	Status    *models.CourierStatus
+	MinRating *float64
+	Limit     int
+	Offset    int
+	Sort      CourierSort
+}
+
 // NewCourierService создает новый экземпляр сервиса курьеров
 func NewCourierService(db *database.DB, log *logger.Logger) *CourierService {
 	return &CourierService{
@@ -117,9 +132,9 @@ func (s *CourierService) UpdateCourierStatus(courierID uuid.UUID, req *models.Up
 }
 
 // GetCouriers получает список курьеров с фильтрацией
-func (s *CourierService) GetCouriers(status *models.CourierStatus, limit, offset int) ([]*models.Courier, error) {
+func (s *CourierService) GetCouriers(f CourierFilter) ([]*models.Courier, error) {
 	query := `
-		SELECT id, name, phone, status, current_lat, current_lon, 
+		SELECT id, name, phone, status, current_lat, current_lon, rating, total_reviews, 
 		       created_at, updated_at, last_seen_at
 		FROM couriers 
 		WHERE 1=1
@@ -127,23 +142,34 @@ func (s *CourierService) GetCouriers(status *models.CourierStatus, limit, offset
 	args := []interface{}{}
 	argIndex := 1
 
-	if status != nil {
+	if f.Status != nil {
 		query += fmt.Sprintf(" AND status = $%d", argIndex)
-		args = append(args, *status)
+		args = append(args, *f.Status)
 		argIndex++
 	}
 
-	query += " ORDER BY created_at DESC"
+	if f.MinRating != nil {
+		query += fmt.Sprintf(" AND rating >= $%d", argIndex)
+		args = append(args, *f.MinRating)
+		argIndex++
+	}
 
-	if limit > 0 {
+	switch f.Sort {
+	case CourierSortRatingDesc:
+		query += " ORDER BY rating DESC, total_reviews DESC, created_at DESC"
+	default:
+		query += " ORDER BY created_at DESC"
+	}
+
+	if f.Limit > 0 {
 		query += fmt.Sprintf(" LIMIT $%d", argIndex)
-		args = append(args, limit)
+		args = append(args, f.Limit)
 		argIndex++
 	}
 
-	if offset > 0 {
+	if f.Offset > 0 {
 		query += fmt.Sprintf(" OFFSET $%d", argIndex)
-		args = append(args, offset)
+		args = append(args, f.Offset)
 	}
 
 	rows, err := s.db.Query(query, args...)
@@ -156,8 +182,8 @@ func (s *CourierService) GetCouriers(status *models.CourierStatus, limit, offset
 	for rows.Next() {
 		courier := &models.Courier{}
 		if err := rows.Scan(&courier.ID, &courier.Name, &courier.Phone, &courier.Status,
-			&courier.CurrentLat, &courier.CurrentLon, &courier.CreatedAt,
-			&courier.UpdatedAt, &courier.LastSeenAt); err != nil {
+			&courier.CurrentLat, &courier.CurrentLon, &courier.Rating, &courier.TotalReviews,
+			&courier.CreatedAt, &courier.UpdatedAt, &courier.LastSeenAt); err != nil {
 			return nil, fmt.Errorf("failed to scan courier: %w", err)
 		}
 		couriers = append(couriers, courier)
@@ -167,9 +193,16 @@ func (s *CourierService) GetCouriers(status *models.CourierStatus, limit, offset
 }
 
 // GetAvailableCouriers получает список доступных курьеров
-func (s *CourierService) GetAvailableCouriers() ([]*models.Courier, error) {
+func (s *CourierService) GetAvailableCouriers(minRating *float64) ([]*models.Courier, error) {
 	status := models.CourierStatusAvailable
-	return s.GetCouriers(&status, 0, 0)
+
+	filter := CourierFilter{
+		Status:    &status,
+		MinRating: minRating,
+		Sort:      CourierSortRatingDesc,
+	}
+
+	return s.GetCouriers(filter)
 }
 
 // AssignOrderToCourier назначает заказ курьеру
@@ -236,4 +269,46 @@ func (s *CourierService) AssignOrderToCourier(orderID, courierID uuid.UUID) erro
 	}).Info("Order assigned to courier successfully")
 
 	return nil
+}
+
+func (s *CourierService) GetCourierReviews(courierID uuid.UUID) ([]models.Review, error) {
+	reviews := make([]models.Review, 0)
+
+	query := `
+        SELECT id, order_id, courier_id, rating, text, created_at, updated_at
+        FROM reviews
+        WHERE courier_id = $1
+        ORDER BY created_at DESC
+    `
+
+	rows, err := s.db.Query(query, courierID)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to get courier reviews: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var review models.Review
+
+		err := rows.Scan(
+			&review.ID,
+			&review.OrderID,
+			&review.CourierID,
+			&review.Rating,
+			&review.Text,
+			&review.CreatedAt,
+			&review.UpdatedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan review: %w", err)
+		}
+		reviews = append(reviews, review)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to iterate reviews: %w", err)
+	}
+
+	return reviews, nil
 }

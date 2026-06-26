@@ -241,3 +241,68 @@ func (s *OrderService) GetOrders(status *models.OrderStatus, courierID *uuid.UUI
 
 	return orders, nil
 }
+
+func (s *OrderService) CreateOrderReview(req models.CreateReviewRequest, orderID uuid.UUID, courierID uuid.UUID) (*models.Review, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, fmt.Errorf("failed to begin transaction %w", err)
+	}
+
+	defer tx.Rollback()
+
+	review := &models.Review{
+		ID:        uuid.New(),
+		OrderID:   orderID,
+		CourierID: courierID,
+		Rating:    req.Rating,
+		Text:      req.Text,
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+	}
+
+	queryReviews := ` 
+		INSERT INTO reviews (id, order_id, courier_id, rating, text, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7);  
+	`
+
+	_, err = tx.Exec(queryReviews, review.ID, review.OrderID, review.CourierID,
+		review.Rating, review.Text, review.CreatedAt, review.UpdatedAt)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to create review %w", err)
+	}
+
+	queryCourier := `
+		UPDATE couriers 
+		SET 
+		    rating = (
+		        SELECT AVG(rating)::DECIMAL(3, 2)
+		        FROM reviews
+		        WHERE courier_id = $1
+		    ),
+		    total_reviews = (
+		        SELECT COUNT(*)
+		        FROM reviews
+		        WHERE courier_id = $1
+		    ),
+		    updated_at = NOW()
+		WHERE id = $1
+`
+	_, err = tx.Exec(queryCourier, courierID)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to updated courier rating %w", err)
+	}
+
+	if err = tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	s.log.WithFields(map[string]interface{}{
+		"review_id": review.ID,
+		"rating":    review.Rating,
+		"text":      review.Text,
+	}).Info("Review created successfully")
+
+	return review, nil
+}

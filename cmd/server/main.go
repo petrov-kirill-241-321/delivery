@@ -155,6 +155,12 @@ func handleOrderRoute(handler *handlers.OrderHandler) http.HandlerFunc {
 			} else {
 				writeErrorResponse(w, http.StatusMethodNotAllowed, "Method not allowed")
 			}
+		} else if strings.HasSuffix(r.URL.Path, "/review") {
+			if r.Method == http.MethodPost {
+				handler.CreateOrderReview(w, r)
+			} else {
+				writeErrorResponse(w, http.StatusMethodNotAllowed, "Method not allowed")
+			}
 		} else {
 			// Получение заказа по ID
 			if r.Method == http.MethodGet {
@@ -194,6 +200,13 @@ func handleCourierRoute(handler *handlers.CourierHandler) http.HandlerFunc {
 			// Назначение заказа курьеру
 			if r.Method == http.MethodPost {
 				handler.AssignOrderToCourier(w, r)
+			} else {
+				writeErrorResponse(w, http.StatusMethodNotAllowed, "Method not allowed")
+			}
+		} else if strings.HasSuffix(r.URL.Path, "/reviews") {
+			// Получение отзывов курьера
+			if r.Method == http.MethodGet {
+				handler.GetCourierReviews(w, r)
 			} else {
 				writeErrorResponse(w, http.StatusMethodNotAllowed, "Method not allowed")
 			}

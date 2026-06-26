@@ -20,6 +20,7 @@ DROP TABLE IF EXISTS order_status_history;
 DROP TABLE IF EXISTS order_items;
 DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS couriers;
+DROP TABLE IF EXISTS reviews;
 
 -- Удаление расширения (осторожно, может использоваться другими приложениями)
 -- DROP EXTENSION IF EXISTS "uuid-ossp"; 

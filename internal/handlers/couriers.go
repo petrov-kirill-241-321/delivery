@@ -208,7 +208,11 @@ func (h *CourierHandler) GetCouriers(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	couriers, err := h.courierService.GetCouriers(status, limit, offset)
+	couriers, err := h.courierService.GetCouriers(services.CourierFilter{
+		Status: status,
+		Limit:  limit,
+		Offset: offset,
+	})
 	if err != nil {
 		h.log.WithError(err).Error("Failed to get couriers")
 		writeErrorResponse(w, http.StatusInternalServerError, "Failed to get couriers")
@@ -225,7 +229,18 @@ func (h *CourierHandler) GetAvailableCouriers(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	couriers, err := h.courierService.GetAvailableCouriers()
+	var minRating *float64
+
+	if minRatingStr := r.URL.Query().Get("min_rating"); minRatingStr != "" {
+		rating, err := strconv.ParseFloat(minRatingStr, 64)
+		if err != nil {
+			writeErrorResponse(w, http.StatusBadRequest, "takoi rating ne podhodit")
+			return
+		}
+		minRating = &rating
+	}
+
+	couriers, err := h.courierService.GetAvailableCouriers(minRating)
 	if err != nil {
 		h.log.WithError(err).Error("Failed to get available couriers")
 		writeErrorResponse(w, http.StatusInternalServerError, "Failed to get available couriers")
@@ -288,6 +303,28 @@ func (h *CourierHandler) AssignOrderToCourier(w http.ResponseWriter, r *http.Req
 
 	h.log.WithField("order_id", req.OrderID).WithField("courier_id", courierID).Info("Order assigned to courier")
 	writeJSONResponse(w, http.StatusOK, map[string]string{"message": "Order assigned to courier successfully"})
+}
+
+func (h *CourierHandler) GetCourierReviews(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeErrorResponse(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	courierID, err := extractUUIDFromPath(r.URL.Path, "/api/couriers/")
+
+	if err != nil {
+		writeErrorResponse(w, http.StatusBadRequest, "Invalid courierID")
+		return
+	}
+	reviews, err := h.courierService.GetCourierReviews(courierID)
+
+	if err != nil {
+		writeErrorResponse(w, http.StatusInternalServerError, "failed get reviews")
+		return
+	}
+
+	writeJSONResponse(w, http.StatusOK, reviews)
 }
 
 // validateCreateCourierRequest валидирует запрос на создание курьера

@@ -73,7 +73,7 @@ func Load() *Config {
 		},
 		Database: DatabaseConfig{
 			Host:     getEnv("DB_HOST", "localhost"),
-			Port:     getEnv("DB_PORT", "5432"),
+			Port:     getEnv("DB_PORT", "5433"),
 			User:     getEnv("DB_USER", "delivery_user"),
 			Password: getEnv("DB_PASSWORD", "delivery_pass"),
 			DBName:   getEnv("DB_NAME", "delivery_system"),

@@ -228,6 +228,55 @@ func (h *OrderHandler) GetOrders(w http.ResponseWriter, r *http.Request) {
 	writeJSONResponse(w, http.StatusOK, orders)
 }
 
+// CreateOrderReview создание отзыва для заказа
+func (h *OrderHandler) CreateOrderReview(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErrorResponse(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	orderID, err := extractUUIDFromPath(r.URL.Path, "/api/orders/")
+	if err != nil {
+		writeErrorResponse(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+
+	order, err := h.orderService.GetOrder(orderID)
+
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			writeErrorResponse(w, http.StatusNotFound, "Order not found")
+			return
+		}
+		writeErrorResponse(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+
+	if order.Status != models.OrderStatusDelivered {
+		writeErrorResponse(w, http.StatusConflict, "Review can be created only for delivered orders")
+		return
+	}
+
+	if order.CourierID == nil {
+		writeErrorResponse(w, http.StatusConflict, "Cannot create review for order without assigned courier")
+		return
+	}
+
+	var req models.CreateReviewRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErrorResponse(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	review, err := h.orderService.CreateOrderReview(req, orderID, *order.CourierID)
+	if err != nil {
+		writeErrorResponse(w, http.StatusInternalServerError, "Failed create review")
+		return
+	}
+
+	writeJSONResponse(w, http.StatusCreated, review)
+}
+
 // validateCreateOrderRequest валидирует запрос на создание заказа
 func (h *OrderHandler) validateCreateOrderRequest(req *models.CreateOrderRequest) error {
 	if req.CustomerName == "" {

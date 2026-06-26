@@ -15,7 +15,7 @@ SERVER_WRITE_TIMEOUT=10
 
 # База данных PostgreSQL
 DB_HOST=localhost
-DB_PORT=5432
+DB_PORT=5433
 DB_USER=delivery_user
 DB_PASSWORD=delivery_pass
 DB_NAME=delivery_system
@@ -50,7 +50,7 @@ LOG_FILE=
 
 ### База данных
 - `DB_HOST` - Хост PostgreSQL сервера (по умолчанию: localhost)
-- `DB_PORT` - Порт PostgreSQL сервера (по умолчанию: 5432)
+- `DB_PORT` - Порт PostgreSQL сервера (по умолчанию: 5433)
 - `DB_USER` - Имя пользователя БД (по умолчанию: delivery_user)
 - `DB_PASSWORD` - Пароль пользователя БД (по умолчанию: delivery_pass)
 - `DB_NAME` - Имя базы данных (по умолчанию: delivery_system)
